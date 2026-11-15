@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -21,17 +21,24 @@ const API_BASE_URL =
 function App() {
   const [users, setUsers] = useState<User[]>([])
   const [incidents, setIncidents] = useState<Incident[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    const controller = new AbortController()
+
     const loadData = async () => {
+      setLoading(true)
+      setError(null)
+
       try {
         const [usersResponse, incidentsResponse] = await Promise.all([
-          fetch(`${API_BASE_URL}/users`),
-          fetch(`${API_BASE_URL}/incidents`),
+          fetch(`${API_BASE_URL}/users`, { signal: controller.signal }),
+          fetch(`${API_BASE_URL}/incidents`, { signal: controller.signal }),
         ])
 
         if (!usersResponse.ok || !incidentsResponse.ok) {
-          throw new Error('Failed to fetch CyberShield data')
+          throw new Error('The API returned an unsuccessful response.')
         }
 
         const [usersData, incidentsData] = await Promise.all([
@@ -41,13 +48,21 @@ function App() {
 
         setUsers(usersData)
         setIncidents(incidentsData)
-      } catch {
-        setUsers([])
-        setIncidents([])
+      } catch (loadError) {
+        if (controller.signal.aborted) return
+
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : 'An unexpected error occurred while loading CyberShield data.',
+        )
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
 
     void loadData()
+    return () => controller.abort()
   }, [])
 
   return (
@@ -60,17 +75,34 @@ function App() {
         </div>
         <div>
           <h1>User List</h1>
-          <ul>
-            {users.map((user) => (
-              <li key={user.id}>{user.name}</li>
-            ))}
-          </ul>
+          {loading && <p role="status">Loading CyberShield data…</p>}
+          {error && (
+            <p className="api-error" role="alert">
+              Unable to load CyberShield data: {error} Check the API service and
+              its VITE_API_BASE_URL configuration, then refresh the page.
+            </p>
+          )}
+          {!loading && !error && (
+            <ul>
+              {users.length > 0 ? (
+                users.map((user) => <li key={user.id}>{user.name}</li>)
+              ) : (
+                <li>No users found.</li>
+              )}
+            </ul>
+          )}
           <h1>Incident List</h1>
-          <ul>
-            {incidents.map((incident) => (
-              <li key={incident.id}>{incident.description}</li>
-            ))}
-          </ul>
+          {!loading && !error && (
+            <ul>
+              {incidents.length > 0 ? (
+                incidents.map((incident) => (
+                  <li key={incident.id}>{incident.description}</li>
+                ))
+              ) : (
+                <li>No incidents found.</li>
+              )}
+            </ul>
+          )}
         </div>
       </section>
 
@@ -107,11 +139,7 @@ function App() {
           <ul>
             <li>
               <a href="https://github.com/vitejs/vite" target="_blank" rel="noreferrer">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
+                <svg className="button-icon" role="presentation" aria-hidden="true">
                   <use href="/icons.svg#github-icon"></use>
                 </svg>
                 GitHub
@@ -119,11 +147,7 @@ function App() {
             </li>
             <li>
               <a href="https://chat.vite.dev/" target="_blank" rel="noreferrer">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
+                <svg className="button-icon" role="presentation" aria-hidden="true">
                   <use href="/icons.svg#discord-icon"></use>
                 </svg>
                 Discord
@@ -131,11 +155,7 @@ function App() {
             </li>
             <li>
               <a href="https://x.com/vite_js" target="_blank" rel="noreferrer">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
+                <svg className="button-icon" role="presentation" aria-hidden="true">
                   <use href="/icons.svg#x-icon"></use>
                 </svg>
                 X.com
@@ -143,11 +163,7 @@ function App() {
             </li>
             <li>
               <a href="https://bsky.app/profile/vite.dev" target="_blank" rel="noreferrer">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
+                <svg className="button-icon" role="presentation" aria-hidden="true">
                   <use href="/icons.svg#bluesky-icon"></use>
                 </svg>
                 Bluesky
