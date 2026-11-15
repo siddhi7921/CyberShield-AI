@@ -20,4 +20,3 @@ services:
           type: web
           name: cybershield-api
           envVarKey: RENDER_EXTERNAL_URL
-

@@ -1,0 +1,7 @@
+{
+  "schema": "./drizzle/schema.ts",
+  "dialect": "postgresql",
+  "dbCredentials": {
+    "url": "postgres://postgres:postgres@localhost:5432/cybershield"
+  }
+}
