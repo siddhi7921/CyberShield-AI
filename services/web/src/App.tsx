@@ -1,7 +1,4 @@
-import { useEffect, useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 
 type User = {
@@ -24,158 +21,137 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
+  const loadData = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true)
+    setError(null)
 
-    const loadData = async () => {
-      setLoading(true)
-      setError(null)
+    try {
+      const [usersResponse, incidentsResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/users`, { signal }),
+        fetch(`${API_BASE_URL}/incidents`, { signal }),
+      ])
 
-      try {
-        const [usersResponse, incidentsResponse] = await Promise.all([
-          fetch(`${API_BASE_URL}/users`, { signal: controller.signal }),
-          fetch(`${API_BASE_URL}/incidents`, { signal: controller.signal }),
-        ])
-
-        if (!usersResponse.ok || !incidentsResponse.ok) {
-          throw new Error('The API returned an unsuccessful response.')
-        }
-
-        const [usersData, incidentsData] = await Promise.all([
-          usersResponse.json() as Promise<User[]>,
-          incidentsResponse.json() as Promise<Incident[]>,
-        ])
-
-        setUsers(usersData)
-        setIncidents(incidentsData)
-      } catch (loadError) {
-        if (controller.signal.aborted) return
-
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'An unexpected error occurred while loading CyberShield data.',
-        )
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+      if (!usersResponse.ok || !incidentsResponse.ok) {
+        throw new Error('The API returned an unsuccessful response.')
       }
-    }
 
-    void loadData()
-    return () => controller.abort()
+      const [usersData, incidentsData] = await Promise.all([
+        usersResponse.json() as Promise<User[]>,
+        incidentsResponse.json() as Promise<Incident[]>,
+      ])
+
+      setUsers(usersData)
+      setIncidents(incidentsData)
+    } catch (loadError) {
+      if (signal?.aborted) return
+
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'An unexpected error occurred while loading CyberShield data.',
+      )
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
   }, [])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadData(controller.signal)
+    return () => controller.abort()
+  }, [loadData])
+
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <div className="dashboard">
+      <header className="dashboard-header">
         <div>
-          <h1>User List</h1>
-          {loading && <p role="status">Loading CyberShield data…</p>}
-          {error && (
-            <p className="api-error" role="alert">
-              Unable to load CyberShield data: {error} Check the API service and
-              its VITE_API_BASE_URL configuration, then refresh the page.
-            </p>
-          )}
-          {!loading && !error && (
-            <ul>
-              {users.length > 0 ? (
-                users.map((user) => <li key={user.id}>{user.name}</li>)
-              ) : (
-                <li>No users found.</li>
-              )}
-            </ul>
-          )}
-          <h1>Incident List</h1>
-          {!loading && !error && (
-            <ul>
-              {incidents.length > 0 ? (
-                incidents.map((incident) => (
-                  <li key={incident.id}>{incident.description}</li>
-                ))
-              ) : (
-                <li>No incidents found.</li>
-              )}
-            </ul>
-          )}
+          <p className="eyebrow">Security Operations Center</p>
+          <h1>CyberShield AI</h1>
+          <p className="subtitle">
+            Monitor active security incidents and authorized SOC team members.
+          </p>
         </div>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank" rel="noreferrer">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank" rel="noreferrer">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        <div className="header-actions">
+          <span className={`status-pill ${error ? 'status-error' : loading ? 'status-loading' : 'status-ok'}`}>
+            {error ? 'API Unreachable' : loading ? 'Syncing…' : 'API Connected'}
+          </span>
+          <button
+            type="button"
+            className="refresh-btn"
+            onClick={() => void loadData()}
+            disabled={loading}
+          >
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank" rel="noreferrer">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank" rel="noreferrer">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank" rel="noreferrer">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank" rel="noreferrer">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <main className="dashboard-main">
+        {error && (
+          <div className="alert-banner" role="alert">
+            <strong>Unable to load CyberShield data:</strong> {error}{' '}
+            Check the API service and <code>VITE_API_BASE_URL</code> configuration, then retry.
+          </div>
+        )}
+
+        <section className="metrics-grid" aria-label="Summary metrics">
+          <article className="metric-card">
+            <span className="metric-label">Active Incidents</span>
+            <strong className="metric-value">{loading ? '—' : incidents.length}</strong>
+          </article>
+          <article className="metric-card">
+            <span className="metric-label">SOC Team Members</span>
+            <strong className="metric-value">{loading ? '—' : users.length}</strong>
+          </article>
+          <article className="metric-card">
+            <span className="metric-label">API Endpoint</span>
+            <strong className="metric-value metric-mono">{API_BASE_URL}</strong>
+          </article>
+        </section>
+
+        <section className="panels-grid">
+          <article className="panel">
+            <h2>Incidents</h2>
+            {loading ? (
+              <p className="muted" role="status">Loading incidents…</p>
+            ) : error ? (
+              <p className="muted">No data available while API is unreachable.</p>
+            ) : incidents.length > 0 ? (
+              <ul className="item-list">
+                {incidents.map((incident) => (
+                  <li key={incident.id} className="list-item">
+                    <span className="badge">#{incident.id}</span>
+                    <span>{incident.description}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No incidents found.</p>
+            )}
+          </article>
+
+          <article className="panel">
+            <h2>Authorized Users</h2>
+            {loading ? (
+              <p className="muted" role="status">Loading users…</p>
+            ) : error ? (
+              <p className="muted">No data available while API is unreachable.</p>
+            ) : users.length > 0 ? (
+              <ul className="item-list">
+                {users.map((user) => (
+                  <li key={user.id} className="list-item">
+                    <span className="badge">ID {user.id}</span>
+                    <span>{user.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No users found.</p>
+            )}
+          </article>
+        </section>
+      </main>
+    </div>
   )
 }
 
